@@ -99,6 +99,10 @@ export function setAccessToken(token: string | null) {
   }
 }
 
+// A 401 here means "wrong credentials", not "expired session": retrying would send the same wrong
+// PIN or password twice and use up two of the account's limited attempts.
+const NO_REFRESH_PATHS = new Set(["/auth/refresh", "/auth/login", "/auth/login-pin"]);
+
 async function request<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "application/json");
@@ -111,7 +115,7 @@ async function request<T>(path: string, options: RequestInit = {}, retry = true)
   });
 
   // Access token expired mid-session — try the refresh-token cookie once, then retry the call.
-  if (res.status === 401 && retry && path !== "/auth/refresh" && path !== "/auth/login") {
+  if (res.status === 401 && retry && !NO_REFRESH_PATHS.has(path)) {
     const refreshed = await tryRefresh();
     if (refreshed) return request<T>(path, options, false);
   }
@@ -206,6 +210,7 @@ export type ApiUser = {
   planId: string | null;
   renewalRequested: boolean;
   createdAt: string;
+  hasPin: boolean;
 };
 
 let currentUser: ApiUser | null = null;
@@ -237,6 +242,26 @@ if (typeof window !== "undefined" && accessToken) {
     .catch(() => setAccessToken(null));
 }
 
+// E-mail of the last PIN user on this device, so next time they only type their PIN. Never the PIN itself.
+const PIN_EMAIL_KEY = "invoxa-pin-email";
+
+export function getPinEmail(): string {
+  try {
+    return localStorage.getItem(PIN_EMAIL_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function storePinEmail(user: ApiUser) {
+  try {
+    if (rememberPreference() && user.hasPin) localStorage.setItem(PIN_EMAIL_KEY, user.email);
+    else localStorage.removeItem(PIN_EMAIL_KEY);
+  } catch {
+    // storage unavailable — the user simply types their e-mail next time
+  }
+}
+
 export async function login(email: string, password: string, rememberMe = false) {
   const data = await request<{ accessToken: string; user: ApiUser }>("/auth/login", {
     method: "POST",
@@ -244,17 +269,19 @@ export async function login(email: string, password: string, rememberMe = false)
   });
   setRememberPreference(rememberMe);
   setAccessToken(data.accessToken);
+  storePinEmail(data.user);
   setCurrentUser(data.user);
   return data.user;
 }
 
-export async function loginWithPin(pin: string, rememberMe = false) {
+export async function loginWithPin(email: string, pin: string, rememberMe = false) {
   const data = await request<{ accessToken: string; user: ApiUser }>("/auth/login-pin", {
     method: "POST",
-    body: JSON.stringify({ pin, rememberMe }),
+    body: JSON.stringify({ email, pin, rememberMe }),
   });
   setRememberPreference(rememberMe);
   setAccessToken(data.accessToken);
+  storePinEmail(data.user);
   setCurrentUser(data.user);
   return data.user;
 }
@@ -283,6 +310,13 @@ export async function refreshCurrentUser() {
 
 export async function updateMyProfile(payload: { firstName: string; lastName: string }) {
   const user = await request<ApiUser>("/auth/me", { method: "PUT", body: JSON.stringify(payload) });
+  setCurrentUser(user);
+  return user;
+}
+
+export async function setMyPin(payload: { currentPassword: string; pin: string }) {
+  const user = await request<ApiUser>("/auth/me/pin", { method: "PUT", body: JSON.stringify(payload) });
+  storePinEmail(user);
   setCurrentUser(user);
   return user;
 }

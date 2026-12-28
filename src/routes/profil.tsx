@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
-import { KeyRound, Upload, UserRound } from "lucide-react";
+import { Grid3x3, KeyRound, Upload, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { ApiError, updateMyProfile, uploadMyPhoto, useCurrentUser } from "@/lib/api";
+import { ApiError, setMyPin, updateMyProfile, uploadMyPhoto, useCurrentUser } from "@/lib/api";
 import { requireAuth } from "@/lib/route-guards";
 
 export const Route = createFileRoute("/profil")({
@@ -22,10 +22,24 @@ export const Route = createFileRoute("/profil")({
   component: Profil,
 });
 
+function pinErrorMessage(err: unknown) {
+  if (!(err instanceof ApiError)) return "Impossible de se connecter au serveur. Réessayez.";
+  if (err.status === 403) return "Mot de passe actuel incorrect.";
+  if (err.status === 423) return "Trop de tentatives. Votre compte est bloqué temporairement, réessayez plus tard.";
+  if (err.status === 400) return "Ce code PIN est trop facile à deviner. Évitez les suites et les chiffres répétés.";
+  return "Le code PIN n'a pas pu être enregistré. Réessayez.";
+}
+
 function Profil() {
   const currentUser = useCurrentUser();
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
+  const [showPinForm, setShowPinForm] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const needsPin = currentUser?.hasPin === false;
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -59,6 +73,32 @@ function Profil() {
     if (!file) return;
     photoMutation.mutate(file);
     e.target.value = "";
+  };
+
+  const pinMutation = useMutation({
+    mutationFn: setMyPin,
+    onSuccess: () => {
+      toast.success("Code PIN enregistré", { description: "Utilisez-le avec votre e-mail à la prochaine connexion." });
+      setShowPinForm(false);
+      setCurrentPassword("");
+      setNewPin("");
+      setConfirmPin("");
+    },
+    onError: (err) => setPinError(pinErrorMessage(err)),
+  });
+
+  const savePin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(newPin)) {
+      setPinError("Le code PIN doit contenir exactement 6 chiffres.");
+      return;
+    }
+    if (newPin !== confirmPin) {
+      setPinError("Les deux codes PIN ne correspondent pas.");
+      return;
+    }
+    setPinError(null);
+    pinMutation.mutate({ currentPassword, pin: newPin });
   };
 
   const savePassword = () => {
@@ -123,6 +163,76 @@ function Profil() {
           >
             Enregistrer
           </Button>
+
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-6">
+            <div>
+              <h3 className="flex items-center gap-2 text-sm font-semibold">
+                <Grid3x3 className="size-4 text-ocean" aria-hidden="true" /> Code PIN
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                {needsPin
+                  ? "Choisissez un code PIN à 6 chiffres pour vous connecter plus vite."
+                  : "Votre code personnel à 6 chiffres pour vous connecter."}
+              </p>
+            </div>
+            {needsPin ? null : (
+              <Button variant="outline" className="rounded-xl" onClick={() => setShowPinForm((v) => !v)} aria-expanded={showPinForm}>
+                Changer le code PIN
+              </Button>
+            )}
+          </div>
+
+          {needsPin || showPinForm ? (
+            <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={savePin}>
+              <div className="space-y-2 sm:col-span-2">
+                <Label htmlFor="pin-password">Mot de passe actuel</Label>
+                <PasswordInput
+                  id="pin-password"
+                  autoComplete="current-password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="rounded-xl"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="pin-new">Nouveau code PIN</Label>
+                <PasswordInput
+                  id="pin-new"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={6}
+                  required
+                  value={newPin}
+                  onChange={(e) => setNewPin(e.target.value.replace(/\D/g, ""))}
+                  className="rounded-xl"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="pin-confirm">Confirmer le code PIN</Label>
+                <PasswordInput
+                  id="pin-confirm"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={6}
+                  required
+                  value={confirmPin}
+                  onChange={(e) => setConfirmPin(e.target.value.replace(/\D/g, ""))}
+                  className="rounded-xl"
+                />
+              </div>
+              {pinError ? (
+                <p role="alert" className="text-sm text-destructive sm:col-span-2">
+                  {pinError}
+                </p>
+              ) : null}
+              <div className="sm:col-span-2">
+                <Button type="submit" className="rounded-xl" disabled={pinMutation.isPending}>
+                  {pinMutation.isPending ? "Enregistrement…" : "Enregistrer le code PIN"}
+                </Button>
+              </div>
+            </form>
+          ) : null}
 
           <div className="mt-6 flex items-center justify-between border-t border-border/60 pt-6">
             <div>

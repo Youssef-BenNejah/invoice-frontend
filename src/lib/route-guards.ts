@@ -26,6 +26,9 @@ import {
 
 const homeRouteFor = (role: ApiRole): "/services" | "/personnes" => (role === "ADMIN" ? "/services" : "/personnes");
 
+/** Where to go right after signing in: users who have not chosen a PIN yet are sent to set one. */
+export const landingRouteFor = (user: ApiUser) => (user.hasPin === false ? "/profil" : homeRouteFor(user.role));
+
 async function resolveUser(): Promise<ApiUser | null> {
   const cached = getCurrentUser();
   if (cached) return cached;
@@ -59,7 +62,7 @@ export async function redirectIfAuthenticated(): Promise<void> {
   if (typeof window === "undefined") return;
   if (!getAccessToken()) return;
   const user = await resolveUser();
-  if (user) throw redirect({ to: homeRouteFor(user.role) });
+  if (user) throw redirect({ to: landingRouteFor(user) });
 }
 
 // ---------- Mount-time hooks (covers hard navigations / page refresh) ----------
@@ -107,7 +110,7 @@ export function useRedirectIfAuthenticated() {
 
   useEffect(() => {
     if (currentUser) {
-      navigate({ to: homeRouteFor(currentUser.role), replace: true });
+      navigate({ to: landingRouteFor(currentUser), replace: true });
     }
   }, [currentUser, navigate]);
 }
