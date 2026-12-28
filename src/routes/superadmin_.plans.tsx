@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Crown, Pencil, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
+import { BackendErrorBanner } from "@/components/app/BackendErrorBanner";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -119,7 +120,7 @@ const limitLabel = (v: number | null) => (v === null ? "Illimité" : String(v));
 
 function SuperAdminPlans() {
   const queryClient = useQueryClient();
-  const { data: rows = [], isLoading, isError } = useQuery({ queryKey: ["plans"], queryFn: listPlans });
+  const { data: rows = [], isLoading, isError, refetch, isRefetching } = useQuery({ queryKey: ["plans"], queryFn: listPlans });
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ApiPlan | null>(null);
@@ -267,10 +268,8 @@ function SuperAdminPlans() {
         }
       />
 
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger les plans. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && rows.length === 0 ? (
+        <BackendErrorBanner message="Impossible de charger les plans." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <DataTable

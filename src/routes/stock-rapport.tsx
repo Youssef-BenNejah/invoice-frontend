@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
+import { BackendErrorBanner } from "@/components/app/BackendErrorBanner";
 import { EmptyState } from "@/components/app/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -33,7 +34,7 @@ function StockRapport() {
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
-  const { data: report, isLoading, isError } = useQuery({
+  const { data: report, isLoading, isError, refetch, isRefetching } = useQuery({
     queryKey: ["stock-report", year, month],
     queryFn: () => getStockReport(year, month),
   });
@@ -65,10 +66,8 @@ function StockRapport() {
         }
       />
 
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger le rapport de stock. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && !report ? (
+        <BackendErrorBanner message="Impossible de charger le rapport de stock." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <div className="mb-6 flex flex-wrap items-center gap-3">

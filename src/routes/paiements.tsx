@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { HandCoins } from "lucide-react";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
+import { BackendErrorBanner } from "@/components/app/BackendErrorBanner";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { formatDate, formatMoney } from "@/lib/mock-data";
 import { listAllPayments, type ApiPayment } from "@/lib/api";
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/paiements")({
 });
 
 function Paiements() {
-  const { data: rows = [], isLoading, isError } = useQuery({ queryKey: ["all-payments"], queryFn: listAllPayments });
+  const { data: rows = [], isLoading, isError, refetch, isRefetching } = useQuery({ queryKey: ["all-payments"], queryFn: listAllPayments });
 
   const total = rows.reduce((sum, p) => sum + p.amountPaid, 0);
 
@@ -39,7 +40,7 @@ function Paiements() {
       className: "text-right",
       sortable: true,
       sortValue: (r) => r.amountPaid,
-      cell: (r) => <span className="font-semibold">{formatMoney(r.amountPaid, r.invoice.currency.code)}</span>,
+      cell: (r) => <span className="font-semibold">{formatMoney(r.amountPaid, r.invoice?.currency?.code)}</span>,
     },
     { key: "paymentMethod", header: "Méthode", cell: (r) => <span className="text-muted-foreground">{r.paymentMethod}</span> },
     {
@@ -55,10 +56,8 @@ function Paiements() {
     <AdminLayout>
       <PageHeader title="Paiements" subtitle="Historique de tous les paiements enregistrés sur vos factures." />
 
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger les paiements. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && rows.length === 0 ? (
+        <BackendErrorBanner message="Impossible de charger les paiements." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <div className="mb-6 glass rounded-2xl p-5">

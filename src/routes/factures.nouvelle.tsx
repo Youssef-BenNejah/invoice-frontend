@@ -7,6 +7,16 @@ import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
 import { ArticleSelect } from "@/components/app/ArticleSelect";
 import { DocumentPreview } from "@/components/app/DocumentPreview";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -85,7 +95,7 @@ function NouvelleFacture() {
   const [timbre, setTimbre] = useState(1);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [uploadingFile, setUploadingFile] = useState(false);
-  const [items, setItems] = useState<Line[]>([emptyLine()]);
+  const [items, setItems] = useState<Line[]>([]);
   const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
@@ -93,7 +103,7 @@ function NouvelleFacture() {
       setStatus(editing.status);
       if (editing.client) setClient(editing.client.id);
       if (editing.fournisseur) setFournisseur(editing.fournisseur.id);
-      setDevise(editing.currency.id);
+      setDevise(editing.currency?.id ?? "");
       setDate(editing.date);
       setTimbre(editing.timbre);
       setFileUrl(editing.factureImage ?? null);
@@ -151,7 +161,8 @@ function NouvelleFacture() {
   const totalTTC = sousTotalHT + totalTaxes + timbre;
 
   const addItem = () => setItems((l) => [...l, { ...emptyLine(), taxId: defaultTaxId }]);
-  const removeItem = (id: string) => setItems((l) => (l.length > 1 ? l.filter((x) => x.id !== id) : l));
+  const removeItem = (id: string) => setItems((l) => l.filter((x) => x.id !== id));
+  const [lineToDelete, setLineToDelete] = useState<string | null>(null);
   const updateItem = (id: string, patch: Partial<Line>) => setItems((l) => l.map((x) => (x.id === id ? { ...x, ...patch } : x)));
 
   // Picking an article from stock fills the next empty line, or appends a new one if none is free —
@@ -238,9 +249,14 @@ function NouvelleFacture() {
 
   const persist = () => {
     const payload = buildPayload();
-    if (!payload || !payload.items.every((it) => it.article)) {
+    if (!payload || payload.items.length === 0 || !payload.items.every((it) => it.article)) {
       toast.error("Formulaire incomplet", {
-        description: isAchat ? "Vérifiez le fournisseur, la devise et les articles." : "Vérifiez le client, la devise et les articles.",
+        description:
+          payload && payload.items.length === 0
+            ? "Ajoutez au moins une ligne de facturation."
+            : isAchat
+              ? "Vérifiez le fournisseur, la devise et les articles."
+              : "Vérifiez le client, la devise et les articles.",
       });
       return;
     }
@@ -484,7 +500,7 @@ function NouvelleFacture() {
                         <Label className="text-xs">Total HT</Label>
                         <p className="text-sm font-semibold">{formatMoney(l.base, selectedDevise?.code)}</p>
                       </div>
-                      <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-destructive hover:text-destructive" onClick={() => removeItem(l.id)}>
+                      <Button variant="ghost" size="icon" className="size-8 shrink-0 rounded-lg text-destructive hover:text-destructive" onClick={() => setLineToDelete(l.id)}>
                         <Trash2 className="size-4" />
                       </Button>
                     </div>
@@ -492,6 +508,29 @@ function NouvelleFacture() {
                 ))}
               </div>
           </div>
+
+          <AlertDialog open={lineToDelete !== null} onOpenChange={(open) => !open && setLineToDelete(null)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Supprimer cette ligne ?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Cette ligne de facturation sera retirée. Cette action ne peut pas être annulée.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Annuler</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={() => {
+                    if (lineToDelete) removeItem(lineToDelete);
+                    setLineToDelete(null);
+                  }}
+                >
+                  Supprimer
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
 
         <div className="lg:sticky lg:top-20 lg:h-fit">

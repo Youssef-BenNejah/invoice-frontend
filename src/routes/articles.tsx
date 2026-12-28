@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, Layers, Pencil, Plus, Trash2 } from "lucide-react";
+import { Eye, Layers, Pencil, Plus, Tag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
 import { DataTable, type Column } from "@/components/app/DataTable";
+import { BackendErrorBanner } from "@/components/app/BackendErrorBanner";
 import { DetailField, DetailSheet } from "@/components/app/DetailSheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,15 +13,30 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetFooter } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { formatMoney } from "@/lib/mock-data";
 import {
   ApiError,
+  createCategory,
   createService,
   deleteService,
   getServiceById,
+  getServiceInvoices,
+  listCategories,
   listServices,
   listTaxes,
   updateService,
+  type ApiInvoice,
   type ApiService,
   type ServicePayload,
 } from "@/lib/api";
@@ -44,6 +60,7 @@ const emptyForm = (): FormState => ({
   currency: "TND",
   description: "",
   reference: "",
+  categoryId: "",
   defaultTaxId: "",
   longueur: 0,
   largeur: 0,
@@ -55,13 +72,23 @@ const computePrixAchat = (f: FormState) => (f.longueur ?? 0) * (f.largeur ?? 0) 
 
 function Articles() {
   const queryClient = useQueryClient();
-  const { data: rows = [], isLoading, isError } = useQuery({ queryKey: ["services"], queryFn: listServices });
+  const { data: rows = [], isLoading, isError, refetch, isRefetching } = useQuery({ queryKey: ["services"], queryFn: listServices });
   const { data: taxes = [] } = useQuery({ queryKey: ["taxes"], queryFn: listTaxes });
+  const { data: categories = [] } = useQuery({ queryKey: ["categories"], queryFn: listCategories });
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ApiService | null>(null);
   const [form, setForm] = useState<FormState>(emptyForm());
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [articleToDelete, setArticleToDelete] = useState<ApiService | null>(null);
+
+  const { data: relatedInvoices = [], isLoading: loadingRelatedInvoices } = useQuery({
+    queryKey: ["service-invoices", articleToDelete?.id],
+    queryFn: () => getServiceInvoices(articleToDelete!.id),
+    enabled: !!articleToDelete,
+  });
 
   const { data: viewing } = useQuery({
     queryKey: ["service", viewingId],
@@ -102,11 +129,27 @@ function Articles() {
       const s = rows.find((r) => r.id === id);
       toast("Article supprimé", { description: s?.name });
       invalidateArticles();
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+      queryClient.invalidateQueries({ queryKey: ["stock"] });
+      setArticleToDelete(null);
     },
     onError: (err) => onError(err, "Échec de la suppression"),
   });
 
+  const createCategoryMutation = useMutation({
+    mutationFn: createCategory,
+    onSuccess: (c) => {
+      toast.success("Catégorie ajoutée", { description: c.name });
+      queryClient.invalidateQueries({ queryKey: ["categories"] });
+      setForm((f) => ({ ...f, categoryId: c.id }));
+      setNewCategoryName("");
+      setCategoryDialogOpen(false);
+    },
+    onError: (err) => onError(err, "Échec de la création de la catégorie"),
+  });
+
   const taxById = (id?: string | null) => taxes.find((t) => t.id === id);
+  const categoryById = (id?: string | null) => categories.find((c) => c.id === id);
 
   const openCreate = () => {
     setEditing(null);
@@ -122,6 +165,7 @@ function Articles() {
       currency: s.currency,
       description: s.description ?? "",
       reference: s.reference ?? "",
+      categoryId: s.categoryId ?? "",
       defaultTaxId: s.defaultTaxId ?? "",
       longueur: s.longueur,
       largeur: s.largeur,
@@ -139,7 +183,10 @@ function Articles() {
     }
   };
 
-  const remove = (s: ApiService) => deleteMutation.mutate(s.id);
+  const remove = (s: ApiService) => setArticleToDelete(s);
+
+  const invoiceLabel = (inv: ApiInvoice) =>
+    `${inv.status} ${inv.type === "Achat" ? "Achat" : "Vente"} N°${inv.number}/${inv.year}`;
 
   const columns: Column<ApiService>[] = [
     {
@@ -163,6 +210,11 @@ function Articles() {
       key: "reference",
       header: "Réf.",
       cell: (s) => <span className="text-sm text-muted-foreground">{s.reference || ""}</span>,
+    },
+    {
+      key: "category",
+      header: "Catégorie",
+      cell: (s) => <span className="text-sm text-muted-foreground">{categoryById(s.categoryId)?.name ?? ""}</span>,
     },
     {
       key: "tva",
@@ -233,10 +285,8 @@ function Articles() {
         }
       />
 
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger les articles. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && rows.length === 0 ? (
+        <BackendErrorBanner message="Impossible de charger les articles." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <DataTable
@@ -278,6 +328,33 @@ function Articles() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Catégorie</Label>
+              <div className="flex gap-2">
+                <Select value={form.categoryId ?? ""} onValueChange={(v) => setForm({ ...form, categoryId: v })}>
+                  <SelectTrigger className="h-10 flex-1 rounded-xl">
+                    <SelectValue placeholder="Aucune catégorie" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {categories.map((c) => (
+                      <SelectItem key={c.id} value={c.id}>
+                        {c.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 shrink-0 rounded-xl"
+                  onClick={() => setCategoryDialogOpen(true)}
+                >
+                  <Plus className="size-4" />
+                </Button>
               </div>
             </div>
 
@@ -403,6 +480,7 @@ function Articles() {
           <>
             <DetailField label="Nom" value={viewing.name} />
             <DetailField label="Référence" value={viewing.reference} />
+            <DetailField label="Catégorie" value={categoryById(viewing.categoryId)?.name} />
             <DetailField label="TVA" value={taxById(viewing.defaultTaxId)?.name} />
             <DetailField label="Longueur" value={viewing.longueur} />
             <DetailField label="Largeur" value={viewing.largeur} />
@@ -415,6 +493,81 @@ function Articles() {
           </>
         ) : null}
       </DetailSheet>
+
+      <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Tag className="size-4" /> Nouvelle catégorie
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label>Nom</Label>
+            <Input
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              className="rounded-xl"
+              placeholder="Ex. Développement"
+              autoFocus
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" className="rounded-xl" onClick={() => setCategoryDialogOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              className="rounded-xl"
+              disabled={!newCategoryName.trim() || createCategoryMutation.isPending}
+              onClick={() => createCategoryMutation.mutate({ name: newCategoryName.trim() })}
+            >
+              Créer
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!articleToDelete} onOpenChange={(open) => !open && setArticleToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Supprimer « {articleToDelete?.name} » ?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                {loadingRelatedInvoices ? (
+                  <p>Vérification des factures liées…</p>
+                ) : relatedInvoices.length > 0 ? (
+                  <>
+                    <p>
+                      Cet article apparaît dans {relatedInvoices.length} facture
+                      {relatedInvoices.length > 1 ? "s" : ""} (vente et/ou achat). La supprimer entraînera
+                      aussi la suppression de ces factures et l'annulation de leurs mouvements de stock :
+                    </p>
+                    <ul className="max-h-40 list-disc space-y-1 overflow-y-auto rounded-lg bg-muted/50 p-3 pl-6 text-sm">
+                      {relatedInvoices.map((inv) => (
+                        <li key={inv.id}>{invoiceLabel(inv)}</li>
+                      ))}
+                    </ul>
+                    <p className="font-medium text-destructive">Cette action ne peut pas être annulée.</p>
+                  </>
+                ) : (
+                  <p>
+                    Cet article ne figure sur aucune facture. Cette action ne peut pas être annulée.
+                  </p>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={loadingRelatedInvoices || deleteMutation.isPending}
+              onClick={() => articleToDelete && deleteMutation.mutate(articleToDelete.id)}
+            >
+              Supprimer
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminLayout>
   );
 }

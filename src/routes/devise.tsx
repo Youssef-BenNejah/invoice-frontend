@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Coins, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
+import { BackendErrorBanner } from "@/components/app/BackendErrorBanner";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { DetailField, DetailSheet } from "@/components/app/DetailSheet";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ const emptyForm: FormState = { code: "", name: "", symbol: "" };
 
 function Devise() {
   const queryClient = useQueryClient();
-  const { data: rows = [], isLoading, isError } = useQuery({ queryKey: ["currencies"], queryFn: listCurrencies });
+  const { data: rows = [], isLoading, isError, refetch, isRefetching } = useQuery({ queryKey: ["currencies"], queryFn: listCurrencies });
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ApiCurrency | null>(null);
@@ -153,10 +154,8 @@ function Devise() {
         }
       />
 
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger les devises. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && rows.length === 0 ? (
+        <BackendErrorBanner message="Impossible de charger les devises." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <DataTable

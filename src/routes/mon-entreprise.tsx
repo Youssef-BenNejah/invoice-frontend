@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Save, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
+import { BackendErrorBanner } from "@/components/app/BackendErrorBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -61,7 +62,7 @@ function toForm(c: ApiCompany): CompanyPayload {
 
 function MonEntreprise() {
   const queryClient = useQueryClient();
-  const { data: company, isLoading, isError } = useQuery({ queryKey: ["company"], queryFn: getMyCompany });
+  const { data: company, isLoading, isError, refetch, isRefetching } = useQuery({ queryKey: ["company"], queryFn: getMyCompany });
 
   const [form, setForm] = useState<CompanyPayload>(emptyForm);
 
@@ -108,10 +109,8 @@ function MonEntreprise() {
     <AdminLayout>
       <PageHeader title="Ma entreprise" subtitle="Ces informations apparaissent sur vos factures PDF." />
 
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger les informations de l'entreprise. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && !company ? (
+        <BackendErrorBanner message="Impossible de charger les informations de l'entreprise." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-3">

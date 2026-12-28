@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Eye, Plus, Search, Trash2, User } from "lucide-react";
 import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
+import { BackendErrorBanner } from "@/components/app/BackendErrorBanner";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { DetailField, DetailSheet } from "@/components/app/DetailSheet";
 import { EmptyState } from "@/components/app/EmptyState";
@@ -43,7 +44,7 @@ const clientTypeLabel = (t: ApiClientType) => (t === "PERSON" ? "Personne" : "En
 
 function Clients() {
   const queryClient = useQueryClient();
-  const { data: clients = [], isLoading, isError } = useQuery({ queryKey: ["clients"], queryFn: listClients });
+  const { data: clients = [], isLoading, isError, refetch, isRefetching } = useQuery({ queryKey: ["clients"], queryFn: listClients });
   const { data: persons = [] } = useQuery({ queryKey: ["persons"], queryFn: listPersons });
   const { data: entreprises = [] } = useQuery({ queryKey: ["entreprises"], queryFn: listEntreprises });
 
@@ -182,10 +183,8 @@ function Clients() {
     <AdminLayout>
       <PageHeader title="Clients" subtitle="Vos clients particuliers et entreprises, au même endroit." />
 
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger les clients. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && clients.length === 0 ? (
+        <BackendErrorBanner message="Impossible de charger les clients." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <div className="grid gap-6 xl:grid-cols-3">

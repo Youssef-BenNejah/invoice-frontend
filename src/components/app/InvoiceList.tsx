@@ -64,14 +64,14 @@ export function InvoiceListPage({
     () =>
       rows
         .filter((r) => statutFilter === "tous" || r.status === statutFilter)
-        .filter((r) => currencyFilter === "toutes" || r.currency.code === currencyFilter)
+        .filter((r) => currencyFilter === "toutes" || r.currency?.code === currencyFilter)
         .filter((r) => !dateFrom || r.date >= dateFrom)
         .filter((r) => !dateTo || r.date <= dateTo),
     [rows, statutFilter, currencyFilter, dateFrom, dateTo],
   );
 
   const currenciesInUse = useMemo(() => {
-    const codes = new Set(rows.map((r) => r.currency.code));
+    const codes = new Set(rows.map((r) => r.currency?.code).filter((c): c is string => !!c));
     return currencies.filter((c) => codes.has(c.code));
   }, [rows, currencies]);
 
@@ -169,7 +169,7 @@ export function InvoiceListPage({
       sortValue: (r) => r.total,
       cell: (r) => (
         <span className="inline-flex items-center justify-end gap-1.5">
-          <span className="font-semibold">{formatMoney(r.total, r.currency.code)}</span>
+          <span className="font-semibold">{formatMoney(r.total, r.currency?.code)}</span>
           {r.factureImage ? (
             <Popover>
               <PopoverTrigger asChild>

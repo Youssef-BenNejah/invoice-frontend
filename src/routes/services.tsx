@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
+import { BackendErrorBanner } from "@/components/app/BackendErrorBanner";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -58,7 +59,7 @@ function Stock() {
 }
 
 function StockTab() {
-  const { data: dashboard, isLoading, isError } = useQuery({ queryKey: ["stock-dashboard"], queryFn: getStockDashboard });
+  const { data: dashboard, isLoading, isError, refetch, isRefetching } = useQuery({ queryKey: ["stock-dashboard"], queryFn: getStockDashboard });
   const [downloadingPdf, setDownloadingPdf] = useState(false);
 
   const downloadPdf = async () => {
@@ -130,10 +131,8 @@ function StockTab() {
 
   return (
     <>
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger le stock. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && !dashboard ? (
+        <BackendErrorBanner message="Impossible de charger le stock." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <div className="mb-6 flex flex-wrap items-center justify-end gap-3">
@@ -166,7 +165,7 @@ function StockTab() {
 }
 
 function VenteTab() {
-  const { data: dashboard, isLoading, isError } = useQuery({
+  const { data: dashboard, isLoading, isError, refetch, isRefetching } = useQuery({
     queryKey: ["stock-dashboard-vente"],
     queryFn: getStockVenteDashboard,
   });
@@ -228,10 +227,8 @@ function VenteTab() {
 
   return (
     <>
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger la valorisation de vente. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && !dashboard ? (
+        <BackendErrorBanner message="Impossible de charger la valorisation de vente." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <div className="mb-6 grid gap-4 sm:grid-cols-2">
@@ -266,7 +263,7 @@ const movementTypeLabel: Record<ApiStockMovementType, string> = {
 };
 
 function MouvementsTab() {
-  const { data: movements = [], isLoading, isError } = useQuery({
+  const { data: movements = [], isLoading, isError, refetch, isRefetching } = useQuery({
     queryKey: ["stock-movements"],
     queryFn: listStockMovements,
   });
@@ -330,10 +327,8 @@ function MouvementsTab() {
 
   return (
     <>
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger les mouvements de stock. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && movements.length === 0 ? (
+        <BackendErrorBanner message="Impossible de charger les mouvements de stock." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <DataTable

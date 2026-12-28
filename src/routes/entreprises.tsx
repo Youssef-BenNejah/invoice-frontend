@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Building2, Eye, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
+import { BackendErrorBanner } from "@/components/app/BackendErrorBanner";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { DetailField, DetailSheet } from "@/components/app/DetailSheet";
 import { StatusBadge } from "@/components/app/StatusBadge";
@@ -47,7 +48,7 @@ const emptyForm: FormState = { nom: "", email: "", telephone: "", pays: "", site
 
 function Entreprises() {
   const queryClient = useQueryClient();
-  const { data: rows = [], isLoading, isError } = useQuery({ queryKey: ["entreprises"], queryFn: listEntreprises });
+  const { data: rows = [], isLoading, isError, refetch, isRefetching } = useQuery({ queryKey: ["entreprises"], queryFn: listEntreprises });
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ApiEntreprise | null>(null);
@@ -187,10 +188,8 @@ function Entreprises() {
         }
       />
 
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger les entreprises. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && rows.length === 0 ? (
+        <BackendErrorBanner message="Impossible de charger les entreprises." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <DataTable

@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Pencil, Percent, Plus, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AdminLayout, PageHeader } from "@/components/app/AdminLayout";
+import { BackendErrorBanner } from "@/components/app/BackendErrorBanner";
 import { DataTable, type Column } from "@/components/app/DataTable";
 import { DetailField, DetailSheet } from "@/components/app/DetailSheet";
 import { Button } from "@/components/ui/button";
@@ -40,7 +41,7 @@ const emptyForm: FormState = { name: "", taxvalue: 0, isActive: true, isDefault:
 
 function Taxes() {
   const queryClient = useQueryClient();
-  const { data: rows = [], isLoading, isError } = useQuery({ queryKey: ["taxes"], queryFn: listTaxes });
+  const { data: rows = [], isLoading, isError, refetch, isRefetching } = useQuery({ queryKey: ["taxes"], queryFn: listTaxes });
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ApiTax | null>(null);
@@ -207,10 +208,8 @@ function Taxes() {
         }
       />
 
-      {isError ? (
-        <div className="mb-6 rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
-          Impossible de charger les taxes. Vérifiez que le serveur backend est démarré.
-        </div>
+      {isError && rows.length === 0 ? (
+        <BackendErrorBanner message="Impossible de charger les taxes." onRetry={refetch} retrying={isRefetching} />
       ) : null}
 
       <DataTable

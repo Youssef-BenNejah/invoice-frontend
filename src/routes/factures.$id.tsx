@@ -212,9 +212,9 @@ function FactureDetail() {
                       <p className="font-medium">{l.article}</p>
                     </td>
                     <td className="px-4 py-3 text-center text-muted-foreground">{l.quantity}</td>
-                    <td className="px-4 py-3 text-right text-muted-foreground">{formatMoney(l.price, invoice.currency.code)}</td>
+                    <td className="px-4 py-3 text-right text-muted-foreground">{formatMoney(l.price, invoice.currency?.code)}</td>
                     <td className="px-4 py-3 text-right text-muted-foreground">{l.taxName ? `${l.taxName} (${l.taxRate}%)` : ""}</td>
-                    <td className="px-4 py-3 text-right font-semibold">{formatMoney(l.quantity * l.price, invoice.currency.code)}</td>
+                    <td className="px-4 py-3 text-right font-semibold">{formatMoney(l.quantity * l.price, invoice.currency?.code)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -224,25 +224,25 @@ function FactureDetail() {
           <div className="mt-6 ml-auto max-w-xs space-y-2 text-sm">
             <div className="flex justify-between">
               <span className="text-muted-foreground">Total HT</span>
-              <span className="font-medium">{formatMoney(totalHT, invoice.currency.code)}</span>
+              <span className="font-medium">{formatMoney(totalHT, invoice.currency?.code)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Total TVA</span>
-              <span className="font-medium">{formatMoney(invoice.taxAmount, invoice.currency.code)}</span>
+              <span className="font-medium">{formatMoney(invoice.taxAmount, invoice.currency?.code)}</span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted-foreground">Timbre fiscal</span>
-              <span className="font-medium">{formatMoney(invoice.timbre, invoice.currency.code)}</span>
+              <span className="font-medium">{formatMoney(invoice.timbre, invoice.currency?.code)}</span>
             </div>
             <div className="my-2 h-px bg-border" />
             <div className="flex justify-between text-base">
               <span className="font-semibold">Total TTC</span>
-              <span className="font-bold text-gradient-ocean">{formatMoney(invoice.total, invoice.currency.code)}</span>
+              <span className="font-bold text-gradient-ocean">{formatMoney(invoice.total, invoice.currency?.code)}</span>
             </div>
           </div>
 
           <p className="mt-6 text-sm text-muted-foreground italic">
-            La présente facture est arrêtée à la somme de {amountInWords(invoice.total, invoice.currency.name)}.
+            La présente facture est arrêtée à la somme de {amountInWords(invoice.total, invoice.currency?.name ?? "")}.
           </p>
         </div>
 
@@ -266,8 +266,8 @@ function FactureDetail() {
               ) : null}
             </div>
             <div className="mt-4 flex items-end justify-between">
-              <span className="text-2xl font-semibold">{formatMoney(invoice.paidAmount, invoice.currency.code)}</span>
-              <span className="text-sm text-muted-foreground">/ {formatMoney(invoice.total, invoice.currency.code)}</span>
+              <span className="text-2xl font-semibold">{formatMoney(invoice.paidAmount, invoice.currency?.code)}</span>
+              <span className="text-sm text-muted-foreground">/ {formatMoney(invoice.total, invoice.currency?.code)}</span>
             </div>
             <Progress value={progress} className="mt-3" />
             <p className="mt-2 text-xs text-muted-foreground">{progress}% encaissé</p>
@@ -281,7 +281,7 @@ function FactureDetail() {
                   {history.map((p) => (
                     <li key={p.id} className="flex items-center justify-between text-sm">
                       <div>
-                        <p className="font-medium">{formatMoney(p.amountPaid, invoice.currency.code)}</p>
+                        <p className="font-medium">{formatMoney(p.amountPaid, invoice.currency?.code)}</p>
                         <p className="text-xs text-muted-foreground">
                           {formatDate(p.paymentDate)} · {p.paymentMethod}
                         </p>

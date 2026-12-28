@@ -248,6 +248,17 @@ export async function login(email: string, password: string, rememberMe = false)
   return data.user;
 }
 
+export async function loginWithPin(pin: string, rememberMe = false) {
+  const data = await request<{ accessToken: string; user: ApiUser }>("/auth/login-pin", {
+    method: "POST",
+    body: JSON.stringify({ pin, rememberMe }),
+  });
+  setRememberPreference(rememberMe);
+  setAccessToken(data.accessToken);
+  setCurrentUser(data.user);
+  return data.user;
+}
+
 export async function logout() {
   try {
     await request<void>("/auth/logout", { method: "POST" });
@@ -559,6 +570,35 @@ export function setDefaultTax(id: string) {
   return request<ApiTax>(`/taxes/${id}/set-default`, { method: "POST" });
 }
 
+// ---------- Categories ----------
+
+export type ApiCategory = {
+  id: string;
+  name: string;
+  createdBy: string;
+  created: string;
+};
+
+export type CategoryPayload = {
+  name: string;
+};
+
+export function listCategories() {
+  return request<ApiCategory[]>("/categories");
+}
+
+export function createCategory(payload: CategoryPayload) {
+  return request<ApiCategory>("/categories", { method: "POST", body: JSON.stringify(payload) });
+}
+
+export function updateCategory(id: string, payload: CategoryPayload) {
+  return request<ApiCategory>(`/categories/${id}`, { method: "PUT", body: JSON.stringify(payload) });
+}
+
+export function deleteCategory(id: string) {
+  return request<void>(`/categories/${id}`, { method: "DELETE" });
+}
+
 // ---------- Articles ----------
 
 export type ApiService = {
@@ -568,6 +608,7 @@ export type ApiService = {
   price: number;
   description: string | null;
   reference: string | null;
+  categoryId: string | null;
   defaultTaxId: string | null;
   longueur: number;
   largeur: number;
@@ -587,6 +628,7 @@ export type ServicePayload = {
   price: number;
   description?: string;
   reference?: string;
+  categoryId?: string;
   defaultTaxId?: string;
   longueur?: number;
   largeur?: number;
@@ -612,6 +654,11 @@ export function deleteService(id: string) {
 
 export function getServiceById(id: string) {
   return request<ApiService>(`/services/${id}`);
+}
+
+/** Invoices (vente ou achat) referencing this article — fetched before confirming its deletion. */
+export function getServiceInvoices(id: string) {
+  return request<ApiInvoice[]>(`/services/${id}/invoices`);
 }
 
 // ---------- Stock (read-only ledger, driven by factures d'achat/vente) ----------
@@ -908,7 +955,7 @@ export type ApiInvoice = {
   fournisseur: ApiFournisseur | null;
   number: number;
   year: number;
-  currency: ApiCurrency;
+  currency: ApiCurrency | null;
   status: ApiInvoiceStatus;
   paymentStatus: ApiPaymentStatus;
   type: ApiInvoiceType;
